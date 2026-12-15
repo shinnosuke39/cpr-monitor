@@ -169,7 +169,7 @@
   SCN.forEach((c, i) => { const o = document.createElement('option'); o.value = i; o.textContent = c.title; $('scSel').appendChild(o); });
   function pickCase(i) { U.caseIdx = i; U.cueIdx = -1; U.sceneIdx = -1; U.scRunning = false; U.scElapsed = 0; S.caseLabel = SCN[U.caseIdx].patient; push(); buildScenario(); }
   $('scSel').onchange = (e) => pickCase(Number(e.target.value));
-  // 次の症例へ：12/16 の症例1〜6（id が r で始まる）を順番に。体重がスライドと合うように、ランダムにはしない
+  // 次の症例へ：12/16 の症例1〜8（id が r で始まる。7・8は予備）を順番に。体重がスライドと合うように、ランダムにはしない
   $('scNextCase').onclick = () => {
     const pool = SCN.map((c, i) => i).filter(i => /^r\d/.test(SCN[i].id));
     if (!pool.length) return;
