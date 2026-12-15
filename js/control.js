@@ -78,7 +78,7 @@
     b.onclick = () => { S.conn[k] = !S.conn[k]; push(); };
     $('conn').appendChild(b);
   });
-  const RH = [['sinus', '洞調律'], ['asystole', '心静止'], ['pea', 'PEA'], ['vf', 'VF'], ['vt', 'VT']];
+  const RH = [['sinus', '洞調律'], ['asystole', '心静止'], ['pea', 'PEA'], ['vf', 'VF'], ['vt', 'VT'], ['af', '心房細動']];
   RH.forEach(([k, label]) => {
     const b = document.createElement('button'); b.textContent = label; b.dataset.rh = k;
     b.onclick = () => {
@@ -86,6 +86,7 @@
       if (k === 'vt' && S.hr < 150) S.hr = 220;
       if (k === 'pea' && (S.hr > 100 || S.hr < 20)) S.hr = 60;
       if (k === 'sinus' && S.hr < 40) S.hr = 120;
+      if (k === 'af' && S.hr < 80) S.hr = 200;
       U.dirty = true; push();
     };
     $('rhythm').appendChild(b);
@@ -156,7 +157,7 @@
       const target = clamp(TARGET[U.quality] + U.qOffset, 3, 60);
       const rate = Date.now() < (U.fastUntil || 0) ? 0.35 : 0.13;
       v = v + (target - v) * rate + rnd(-1.1, 1.1);
-    } else if (!S.compressing && S.rhythm !== 'sinus' && ventilated) {
+    } else if (!S.compressing && S.rhythm !== 'sinus' && S.rhythm !== 'af' && ventilated) {
       // 心停止のまま圧迫を止めている（心電図の確認中など）：ゆっくり下がる
       v = v + (3 - v) * 0.07 + rnd(-0.3, 0.2);
     } else return;
@@ -166,7 +167,19 @@
 
   // ---- シナリオ ----
   SCN.forEach((c, i) => { const o = document.createElement('option'); o.value = i; o.textContent = c.title; $('scSel').appendChild(o); });
-  $('scSel').onchange = (e) => { U.caseIdx = Number(e.target.value); U.cueIdx = -1; U.sceneIdx = -1; U.scRunning = false; U.scElapsed = 0; S.caseLabel = SCN[U.caseIdx].patient; push(); buildScenario(); };
+  function pickCase(i) { U.caseIdx = i; U.cueIdx = -1; U.sceneIdx = -1; U.scRunning = false; U.scElapsed = 0; S.caseLabel = SCN[U.caseIdx].patient; push(); buildScenario(); }
+  $('scSel').onchange = (e) => pickCase(Number(e.target.value));
+  // ランダム：12/16 の症例（id が r で始まる）から、まだ出ていないものを選ぶ。全部出たら最初から
+  $('scRand').onclick = () => {
+    const pool = SCN.map((c, i) => i).filter(i => /^r\d/.test(SCN[i].id));
+    if (!pool.length) return;
+    let used = (U.randUsed || []).filter(i => pool.includes(i));
+    let left = pool.filter(i => !used.includes(i) && i !== U.caseIdx);
+    if (!left.length) { used = []; left = pool.filter(i => i !== U.caseIdx); if (!left.length) left = pool; }
+    const i = left[Math.floor(Math.random() * left.length)];
+    U.randUsed = used.concat(i);
+    pickCase(i);
+  };
   function applyScene(sc, idx) {
     if (sc.cmp != null) setCompress(sc.cmp);
     if (sc.rhythm) S.rhythm = sc.rhythm;

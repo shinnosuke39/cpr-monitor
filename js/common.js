@@ -5,7 +5,7 @@
 
   const DEFAULT_STATE = {
     conn: { ecg: false, spo2: false, etco2: false, vent: false, nibp: false, temp: false, gas: false },
-    rhythm: 'sinus',      // sinus / asystole / pea / vf / vt
+    rhythm: 'sinus',      // sinus / asystole / pea / vf / vt / af（心房細動）
     hr: 120,
     compressing: false,
     cprRate: 110,

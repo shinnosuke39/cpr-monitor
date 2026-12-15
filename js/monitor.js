@@ -11,10 +11,10 @@
   const g = (x, mu, sd, a) => a * Math.exp(-((x - mu) * (x - mu)) / (2 * sd * sd));
   const rnd = (a, b) => a + Math.random() * (b - a);
 
-  function sinusBeat(x, period, wide) {
+  function sinusBeat(x, period, wide, noP) {
     const s = Math.min(1, period / 0.62);
     const w = wide ? 1.7 : 1;
-    return g(x, 0.06 * s, 0.02 * s, 0.12) +
+    return (noP ? 0 : g(x, 0.06 * s, 0.02 * s, 0.12)) +
       g(x, 0.155 * s, 0.007 * w, -0.12) + g(x, 0.17 * s, 0.009 * w, 1.0) + g(x, 0.186 * s + (wide ? 0.01 : 0), 0.009 * w, -0.28) +
       g(x, 0.36 * s + (wide ? 0.03 : 0), 0.045 * s, wide ? 0.18 : 0.26);
   }
@@ -27,6 +27,12 @@
     return A * (0.6 * Math.sin(2 * Math.PI * 5.3 * t + 0.8 * Math.sin(0.9 * t)) +
       0.4 * Math.sin(2 * Math.PI * 3.7 * t + 1.3) +
       0.25 * Math.sin(2 * Math.PI * 7.9 * t + 2 * Math.sin(0.37 * t)));
+  }
+  // 心房細動の基線の細かい揺れ（f波）：不規則な小さい波
+  function fWave(t) {
+    return 0.045 * Math.sin(2 * Math.PI * 6.1 * t + 1.7 * Math.sin(0.8 * t)) +
+      0.03 * Math.sin(2 * Math.PI * 8.3 * t + 2.3 * Math.sin(0.53 * t + 1)) +
+      0.02 * Math.sin(2 * Math.PI * 4.7 * t + 0.6);
   }
   function plethBeat(x, period) {
     const s = Math.min(1, period / 0.6);
@@ -48,12 +54,13 @@
     const rh = S.rhythm;
     if (rh !== curRhythm) { curRhythm = rh; nextBeat = t + 0.25; }
     // 心拍
-    const beating = (rh === 'sinus' || rh === 'pea' || rh === 'vt') && S.hr > 0;
+    const beating = (rh === 'sinus' || rh === 'pea' || rh === 'vt' || rh === 'af') && S.hr > 0;
     if (beating && t >= nextBeat) {
-      const period = 60 / Math.max(10, S.hr);
+      // 心房細動：R-R間隔がバラバラ（平均は設定したHR）
+      const period = 60 / Math.max(10, S.hr) * (rh === 'af' ? rnd(0.6, 1.4) : 1);
       beats.push({ t: nextBeat, period });
       onBeat(nextBeat, period);
-      nextBeat = Math.max(nextBeat + period * (1 + rnd(-0.015, 0.015)), t);
+      nextBeat = Math.max(nextBeat + period * (rh === 'af' ? 1 : 1 + rnd(-0.015, 0.015)), t);
     } else if (!beating) nextBeat = Math.max(nextBeat, t);
     // 心臓マッサージ
     if (S.compressing) {
@@ -87,8 +94,9 @@
       for (let i = beats.length - 1; i >= 0; i--) {
         const b = beats[i]; const x = t - b.t;
         if (x < 0) continue; if (x > 1.2) break;
-        v += rh === 'vt' ? vtBeat(x, b.period) : sinusBeat(x, b.period, rh === 'pea');
+        v += rh === 'vt' ? vtBeat(x, b.period) : sinusBeat(x, b.period, rh === 'pea', rh === 'af');
       }
+      if (rh === 'af') v += fWave(t);
     }
     if (S.compressing) {
       // 心臓マッサージ中：体が揺れて電極が動くので、波形が大きく乱れる（ジャミジャミ）
@@ -108,7 +116,7 @@
     return v + rnd(-0.008, 0.008);
   }
 
-  function perfusing() { return S.rhythm === 'sinus' && S.hr > 0; }
+  function perfusing() { return (S.rhythm === 'sinus' || S.rhythm === 'af') && S.hr > 0; }
 
   function samplePleth(t) {
     if (S.compressing) {
@@ -344,6 +352,7 @@
     }
     else if (S.rhythm === 'vf') hr = '---';
     else if (S.rhythm === 'asystole') hr = '0';
+    else if (S.rhythm === 'af') hr = String(Math.max(0, Math.round(S.hr + rnd(-15, 15)))); // 心房細動：数字が大きくゆれる
     else hr = String(Math.max(0, Math.round(S.hr + rnd(-1.4, 1.4))));
     setNum('vHr', hr, c.ecg);
     if (now - cvAt > 8) { cvAt = now; cvrr = rnd(2.4, 4.6); }
@@ -352,7 +361,7 @@
     // SpO2・PR
     const spOk = !S.compressing && perfusing();
     setNum('vSpo2', spOk ? String(Math.round(S.spo2)) : '---', c.spo2);
-    setNum('vPr', spOk ? String(Math.round(S.hr + rnd(-1.4, 1.4))) : '---', c.spo2);
+    setNum('vPr', spOk ? String(Math.round(S.rhythm === 'af' ? S.hr * 0.8 + rnd(-10, 10) : S.hr + rnd(-1.4, 1.4))) : '---', c.spo2); // 心房細動は脈拍欠損でPRが少ない
     show('spBar', c.spo2); show('spDot', c.spo2);
     // VT・MV
     const vtv = Math.round((S.vt || 0) * (1 + rnd(-0.03, 0.03)));
