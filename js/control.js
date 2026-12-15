@@ -169,15 +169,13 @@
   SCN.forEach((c, i) => { const o = document.createElement('option'); o.value = i; o.textContent = c.title; $('scSel').appendChild(o); });
   function pickCase(i) { U.caseIdx = i; U.cueIdx = -1; U.sceneIdx = -1; U.scRunning = false; U.scElapsed = 0; S.caseLabel = SCN[U.caseIdx].patient; push(); buildScenario(); }
   $('scSel').onchange = (e) => pickCase(Number(e.target.value));
-  // ランダム：12/16 の症例（id が r で始まる）から、まだ出ていないものを選ぶ。全部出たら最初から
-  $('scRand').onclick = () => {
+  // 次の症例へ：12/16 の症例1〜6（id が r で始まる）を順番に。体重がスライドと合うように、ランダムにはしない
+  $('scNextCase').onclick = () => {
     const pool = SCN.map((c, i) => i).filter(i => /^r\d/.test(SCN[i].id));
     if (!pool.length) return;
-    let used = (U.randUsed || []).filter(i => pool.includes(i));
-    let left = pool.filter(i => !used.includes(i) && i !== U.caseIdx);
-    if (!left.length) { used = []; left = pool.filter(i => i !== U.caseIdx); if (!left.length) left = pool; }
-    const i = left[Math.floor(Math.random() * left.length)];
-    U.randUsed = used.concat(i);
+    const k = pool.indexOf(U.caseIdx);
+    const i = k < 0 ? pool[0] : pool[(k + 1) % pool.length];
+    $('scSel').value = i;
     pickCase(i);
   };
   function applyScene(sc, idx) {
