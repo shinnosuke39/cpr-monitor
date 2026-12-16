@@ -421,8 +421,10 @@
     if (m.type === 'state') {
       if (m.state.seq < (S.seq || 0) && m.state.epoch === S.epoch) return;
       // 操作画面が2つ開いていると、両方の状態が交互に届いて波形が途切れる。最後に人が触った方だけを使う
-      if ((m.state.editAt || 0) < (S.editAt || 0)) return;
-      S = merge(DEFAULT_STATE, m.state);
+      // （時計が先に進んだ端末に固定されないよう、モニターの時計+1分を上限にする）
+      const editAt = Math.min(m.state.editAt || 0, Date.now() + 60000);
+      if (editAt < (S.editAt || 0)) return;
+      S = merge(DEFAULT_STATE, m.state); S.editAt = editAt;
       lastStateAt = Date.now();
       sync.send({ type: 'ack', seq: m.state.seq, sentAt: m.state.sentAt, id: myId });
     }
