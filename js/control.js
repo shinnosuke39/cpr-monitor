@@ -13,6 +13,10 @@
   let U = Object.assign({ caseIdx: 0, cueIdx: -1, scRunning: false, scStartAt: 0, scElapsed: 0,
     cprStartAt: 0, quality: 'mid', qOffset: 0, auto: true }, (saved && saved.U) || {});
   S.epoch = S.epoch || Date.now();
+  S.editAt = Date.now(); // 開いた・触った方を正本にする（古い操作画面が残っていても、モニターはこちらを使う）
+  const touched = () => { S.editAt = Date.now(); };
+  document.addEventListener('pointerdown', touched, true);
+  document.addEventListener('keydown', touched, true);
 
   function persist() { try { localStorage.setItem(KEY, JSON.stringify({ S, U })); } catch (e) { } }
 
@@ -35,14 +39,19 @@
   function onMsg(m) {
     if (!m) return;
     if (m.type === 'hello') sendNow();
+    if (m.type === 'state') otherCtrlAt = Date.now(); // 同じ部屋で別の操作画面が送っている
     if (m.type === 'breath') { onTap(m.at || Date.now()); }
     if (m.type === 'ack') monitors[m.id] = { at: Date.now(), lag: (Date.now() - m.sentAt) / 2 };
   }
-  let netStatus = 'connecting';
+  let netStatus = 'connecting', otherCtrlAt = 0;
   function onStatus(s) { netStatus = s; renderNet(); if (s === 'online') sendNow(); }
   function renderNet() {
     const live = Object.values(monitors).filter(x => Date.now() - x.at < 6000);
     const el = $('net');
+    if (Date.now() - otherCtrlAt < 6000) {
+      el.textContent = 'ほかの操作画面も開いています。使っていない方を閉じてください';
+      el.className = 'pill ng'; return;
+    }
     if (live.length) {
       const lag = Math.max(...live.map(x => x.lag));
       el.textContent = 'モニター ' + live.length + '台 つながっています（' + (lag / 1000).toFixed(2) + '秒）';
@@ -230,7 +239,7 @@
   $('allOff').onclick = () => { Object.keys(S.conn).forEach(k => S.conn[k] = false); S.compressing = false; U.cprStartAt = 0; push(); };
   $('resetAll').onclick = () => {
     if (!confirm('値とつなぎを最初の状態にもどします。よいですか？')) return;
-    const ep = Date.now(); S = clone(DEFAULT_STATE); S.epoch = ep; S.caseLabel = SCN[U.caseIdx].patient;
+    const ep = Date.now(); S = clone(DEFAULT_STATE); S.epoch = ep; S.editAt = ep; S.caseLabel = SCN[U.caseIdx].patient;
     U.cueIdx = -1; U.scRunning = false; U.scElapsed = 0; U.cprStartAt = 0; push();
   };
 

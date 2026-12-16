@@ -25,7 +25,8 @@
     showCase: true,
     shock: 0,
     seq: 0,
-    sentAt: 0
+    sentAt: 0,
+    editAt: 0           // 操作画面で最後に人が触った時刻（操作画面が2つあるとき、新しく触った方を使う）
   };
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }

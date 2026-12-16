@@ -420,6 +420,8 @@
     if (m.type === 'breath') { if (S.rrMode === 'tap') tapBreath(); return; }
     if (m.type === 'state') {
       if (m.state.seq < (S.seq || 0) && m.state.epoch === S.epoch) return;
+      // 操作画面が2つ開いていると、両方の状態が交互に届いて波形が途切れる。最後に人が触った方だけを使う
+      if ((m.state.editAt || 0) < (S.editAt || 0)) return;
       S = merge(DEFAULT_STATE, m.state);
       lastStateAt = Date.now();
       sync.send({ type: 'ack', seq: m.state.seq, sentAt: m.state.sentAt, id: myId });
